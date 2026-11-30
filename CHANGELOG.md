@@ -7,6 +7,9 @@ their own numbers; they're noted where they shipped.
 
 ## Unreleased
 
+- **TV:** follows the quick settings sidebar's night warmth. Fire TV's picture hardware can't warm an
+  app's screen, so the app multiplies its own colors on the GPU (blacks stay black). Nothing
+  changes until the sidebar sets a warmth; phone and Windows are unaffected.
 - **Windows front page:** shrinking the window no longer scales UI below 1.0× or crams three tiny
   columns beside a fixed rail. Below 840 DIPs the left rail collapses into a compact top section
   strip, and cards adapt cleanly from 3 columns to 2 (`< 860`) and 1 (`< 540`) while keeping the

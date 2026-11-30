@@ -186,6 +186,8 @@ public final class Main extends Activity implements FrontView.Listener, Reader.L
         Ui.setLight(wantLight());
         root = new FrameLayout(this);
         setContentView(root);
+        // feature: display.warmth
+        if (!Ui.touch) Warm.follow(root); // TV: night warmth from the quick settings sidebar
         if (Ui.touch) {
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 Ui.insetTop = insets.getSystemWindowInsetTop();

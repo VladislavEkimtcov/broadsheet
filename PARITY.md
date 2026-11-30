@@ -80,6 +80,7 @@ renumbered when the ports started sharing one version).
 | `opt.more_menu` | "More stories like this ›" opens a pop-up in the middle with the More from / More on / Related choices, each with its story count; every list (with its first pictures and openings) fetched as Options opens, so a pick shows at once | ✅ | ✅ | ✅ | TV: Up/Down, OK or Right, Back or Left closes. Phone: tap a row, tap beside it closes. Windows: click or Enter, Esc/Left/click beside closes |
 | `opt.text_size` | Text size slider, ten steps, 14–40 pt | ✅ | ✅ 0.4.0 | ✅ |  |
 | `opt.theme` | Dark mode: automatic, dark, light | ✅ | ✅ 0.4.0 | ✅ |  |
+| `display.warmth` | Night warmth: the screen takes on the quick settings sidebar's warmth on this TV (a true multiply, so blacks stay black); nothing changes until the sidebar sets it | ✅ | — | — | Fire TV's UI plane can't be warmed by the TV's picture hardware, so the app does it itself (`Warm.java`, from `livingroom-tv/tools/warmlib`). Phone and Windows have their own night-light settings and no such sidebar |
 | `theme.sun` | Automatic turns light at sunrise, dark at sunset, from the time zone (USNO equation) | ✅ | ✅ 0.4.0 | ✅ | Cases: `spec/cases/sun.json`. Windows keys places by Windows zone ids |
 | `opt.read_mode` | Stories you've read: do nothing, dim or hide after reading | ✅ | ✅ 0.4.0 | ✅ |  |
 | `opt.continue` | Continue reading the last unfinished story | ✅ | ✅ 0.4.0 | ✅ |  |

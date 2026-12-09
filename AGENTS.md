@@ -55,6 +55,12 @@ windows\build.cmd test
 CI (`.github/workflows/tests.yml`) runs the parity check, the Java cases, an APK build with a
 throwaway key, and `build.cmd test` on a Windows runner.
 
+## Commits
+
+All work is committed and pushed straight to `main` automatically, without asking: no feature
+branches, no PRs. Commit each finished change as it lands; never end a session with your work
+uncommitted. (Uncommitted changes someone else left aren't yours to fold in: say what was left.)
+
 ## Versions and releases
 
 - One version for every port: `VERSION_NAME` in `version.env` (the APK's versionName and the

@@ -7,6 +7,8 @@ their own numbers; they're noted where they shipped.
 
 ## Unreleased
 
+- **TV:** the front page stays where it is when Apple News updates it while you sit idle; it
+  used to jump back to the top of the section with the highlight still on your story further down.
 - **TV:** follows the quick settings sidebar's night warmth. Fire TV's picture hardware can't warm an
   app's screen, so the app multiplies its own colors on the GPU (blacks stay black). Nothing
   changes until the sidebar sets a warmth; phone and Windows are unaffected.

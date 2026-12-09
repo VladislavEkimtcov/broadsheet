@@ -219,6 +219,9 @@ final class Front extends FrameLayout implements FrontView, Scroller.Watcher {  
     /** Sections with a given section and story chosen: after the views were built again. */
     @Override
     public void restore(List<Relay.Section> list, String currentId, String focusedStory, boolean railFocused, boolean keepFocus) {
+        // A live update of the section on screen: the page stays where it is (only the views change).
+        boolean same = keepFocus && current >= 0 && current < sections.size() && sections.get(current).id.equals(currentId);
+        int keepY = same ? page.getScrollY() : -1;
         sections = list;
         message.setVisibility(GONE);
         page.setVisibility(VISIBLE);
@@ -233,7 +236,7 @@ final class Front extends FrameLayout implements FrontView, Scroller.Watcher {  
         }
         current = -1;
         if (list.isEmpty()) return;
-        show(keep, false);
+        show(keep, false, list.get(keep).id.equals(currentId) ? keepY : -1);
         int at = restoreIndex;
         restoreIndex = -1;
         if (keepFocus && focusedStory != null) {
@@ -249,6 +252,11 @@ final class Front extends FrameLayout implements FrontView, Scroller.Watcher {  
 
     /** Builds the grid for one section. */
     void show(int index, boolean focusFirst) {
+        show(index, focusFirst, -1);
+    }
+
+    /** As {@link #show(int, boolean)}; {@code keepY} &ge; 0 keeps the page at that scroll. */
+    private void show(int index, boolean focusFirst, int keepY) {
         if (index == current || index < 0 || index >= sections.size()) return;
         current = index;
         for (RailItem r : railItems) r.setSelectedSection(r.index == index);
@@ -312,7 +320,8 @@ final class Front extends FrameLayout implements FrontView, Scroller.Watcher {  
             if (isFirstColumn(card)) card.setNextFocusLeftId(item.getId());
         }
         if (!cards.isEmpty()) item.setNextFocusRightId(cards.get(0).getId());
-        page.scrollTo(0, 0);
+        if (keepY >= 0) page.holdAt(keepY);
+        else page.scrollTo(0, 0);
         grid.post(new Runnable() {
             @Override
             public void run() {
@@ -528,8 +537,8 @@ final class Front extends FrameLayout implements FrontView, Scroller.Watcher {  
             super.onFocusChanged(focused, direction, previous);
             refresh();
             if (focused && index != current) {
-                removeCallbacks(switchSection);
-                postDelayed(switchSection, 260);
+                Front.this.removeCallbacks(switchSection);  // posted on Front, so the next item cancels it
+                Front.this.postDelayed(switchSection, 260);
             }
             if (focused) {  // feature: front.warm
                 listener.onRailFocus(index, railAt < 0 ? 0 : Integer.signum(index - railAt));

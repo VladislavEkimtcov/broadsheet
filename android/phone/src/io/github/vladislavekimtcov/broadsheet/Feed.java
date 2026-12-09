@@ -2,19 +2,23 @@ package io.github.vladislavekimtcov.broadsheet;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
+import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.os.Build;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -1071,23 +1075,31 @@ final class Feed extends FrameLayout implements FrontView, Main.Insettable {  //
     // ------------------------------------------------------------ pull, tabs & drawables
 
     /** Pull down at the top of the page to refresh: the page follows the finger, a line fills
-     *  under "Release to refresh", and letting go past it asks the Mac for a fresh Today. */
+     *  under "Pull to refresh" (a tick when it's full: "Release to refresh"), and letting go past
+     *  it pops: a ring bursts from the label, the line flashes across, "Refreshing…" springs up
+     *  and the page snaps back with a little overshoot while the Mac is asked for a fresh Today.
+     *  Letting go short of it just slides the page back. */
     private final class Pull extends FrameLayout {  // feature: phone.pull_refresh
+        private static final int POP_MS = 520, BACK_MS = 180;
         private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         private final int full = Ui.dp(84);
         private final TextPaint text = Ui.paint(13, Ui.MUTED, Ui.sansMedium);
-        private final Paint fill = new Paint();
+        private final Paint fill = new Paint(), ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float startY, startX, offset;
-        private boolean dragging;
+        private boolean dragging, armed;
+        /** 0..1 through the pop after a release past the line, or -1. */
+        private float pop = -1;
+        private ValueAnimator back;
 
         Pull(Context c) {
             super(c);
             setWillNotDraw(false);
+            ring.setStyle(Paint.Style.STROKE);
         }
 
         @Override
         public boolean onInterceptTouchEvent(MotionEvent e) {
-            if (sections.isEmpty() || !pager.canPull()) return false;
+            if (sections.isEmpty() || !pager.canPull() || back != null) return false;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     startY = e.getY();
@@ -1098,6 +1110,7 @@ final class Feed extends FrameLayout implements FrontView, Main.Insettable {  //
                     float dy = e.getY() - startY;
                     if (!dragging && pager.canPull() && dy > slop && dy > Math.abs(e.getX() - startX) * 1.5f) {
                         dragging = true;
+                        armed = false;
                         startY = e.getY();
                         return true;
                     }
@@ -1114,6 +1127,11 @@ final class Feed extends FrameLayout implements FrontView, Main.Insettable {  //
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_MOVE:
                     offset = Math.max(0, Math.min(full * 1.4f, (e.getY() - startY) * 0.5f));
+                    boolean now = offset >= full;
+                    if (now != armed) {
+                        armed = now;
+                        if (now) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    }
                     pager.setTranslationY(offset);
                     invalidate();
                     return true;
@@ -1121,11 +1139,15 @@ final class Feed extends FrameLayout implements FrontView, Main.Insettable {  //
                 case MotionEvent.ACTION_CANCEL: {
                     boolean go = e.getActionMasked() == MotionEvent.ACTION_UP && offset >= full;
                     dragging = false;
-                    pager.animate().translationY(0).setDuration(180).withEndAction(() -> {
-                        offset = 0;
-                        invalidate();
-                    }).start();
-                    if (go) listener.onRefresh();
+                    armed = false;
+                    if (go) {
+                        performHapticFeedback(Build.VERSION.SDK_INT >= 30
+                                ? 16 /* CONFIRM, API 30 */ : HapticFeedbackConstants.VIRTUAL_KEY);
+                        popBack();
+                        listener.onRefresh();
+                    } else {
+                        slideBack();
+                    }
                     return true;
                 }
                 default:
@@ -1133,21 +1155,93 @@ final class Feed extends FrameLayout implements FrontView, Main.Insettable {  //
             }
         }
 
+        /** Short of the line: the page slides back, nothing else. */
+        private void slideBack() {
+            final float from = pager.getTranslationY();
+            run(BACK_MS, new DecelerateInterpolator(), f -> pager.setTranslationY(from * (1 - f)));
+        }
+
+        /** Past the line: hold a beat while the pop goes off, then spring back past the top and settle. */
+        private void popBack() {
+            final float from = pager.getTranslationY();
+            final OvershootInterpolator spring = new OvershootInterpolator(1.6f);
+            run(POP_MS, null, f -> {
+                pop = f;
+                float t = Math.max(0, (f - 0.18f) / 0.82f);  // the page waits for the burst
+                pager.setTranslationY(from * (1 - spring.getInterpolation(t)));
+            });
+        }
+
+        private void run(int ms, TimeInterpolator in, final Step step) {
+            if (back != null) back.cancel();
+            final ValueAnimator a = ValueAnimator.ofFloat(0, 1).setDuration(ms);
+            if (in != null) a.setInterpolator(in);
+            else a.setInterpolator(null);  // linear: the steps shape themselves
+            a.addUpdateListener(v -> {
+                step.at((Float) v.getAnimatedValue());
+                invalidate();
+            });
+            a.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator x) {
+                    if (back != a) return;
+                    back = null;
+                    pager.setTranslationY(0);
+                    offset = 0;
+                    pop = -1;
+                    invalidate();
+                }
+            });
+            back = a;
+            a.start();
+        }
+
         @Override
         protected void onDraw(Canvas c) {
             super.onDraw(c);
             float shown = pager.getTranslationY();
             if (shown <= 0) return;
-            float p = Math.min(1f, offset / full);
+            float cx = getWidth() / 2f, cy = shown / 2;
             fill.setColor(Ui.SURFACE);
             c.drawRect(0, 0, getWidth(), shown, fill);
-            String t = p >= 1f ? "Release to refresh" : "Pull to refresh";
-            float tw = text.measureText(t);
-            c.drawText(t, (getWidth() - tw) / 2, shown / 2 + text.getTextSize() * 0.35f, text);
+            if (pop >= 0) {
+                // A ring bursts out of the label and fades; the line flashes edge to edge.
+                float burst = 1 - (1 - Math.min(1, pop / 0.55f)) * (1 - Math.min(1, pop / 0.55f));
+                if (pop < 0.55f) {
+                    ring.setColor(Ui.ACCENT);
+                    ring.setAlpha(Math.round(255 * (1 - burst)));
+                    ring.setStrokeWidth(Ui.px(3) * (1 - burst) + Ui.px(1));
+                    c.drawCircle(cx, cy, Ui.px(10) + Ui.px(56) * burst, ring);
+                }
+                fill.setColor(Ui.ACCENT);
+                fill.setAlpha(Math.round(255 * (1 - Math.min(1, pop / 0.7f))));
+                float bw = Ui.px(120) + (getWidth() - Ui.px(120)) * burst;
+                c.drawRect(cx - bw / 2, shown - Ui.px(3), cx + bw / 2, shown, fill);
+                fill.setAlpha(255);
+                // "Refreshing…" springs up: 1 → 1.2 → 1.
+                float k = pop < 0.15f ? pop / 0.15f : Math.max(0, 1 - (pop - 0.15f) / 0.35f);
+                float scale = 1 + 0.2f * k;
+                c.save();
+                c.scale(scale, scale, cx, cy);
+                label(c, "Refreshing…", cx, cy, Ui.INK);
+                c.restore();
+                return;
+            }
+            float p = Math.min(1f, offset / full);
+            label(c, p >= 1f ? "Release to refresh" : "Pull to refresh", cx, cy, p >= 1f ? Ui.INK : Ui.MUTED);
             fill.setColor(Ui.ACCENT);
             float bw = Ui.px(120) * p;
-            c.drawRect((getWidth() - bw) / 2, shown - Ui.px(3), (getWidth() + bw) / 2, shown, fill);
+            c.drawRect(cx - bw / 2, shown - Ui.px(3), cx + bw / 2, shown, fill);
         }
+
+        private void label(Canvas c, String t, float cx, float cy, int color) {
+            text.setColor(color);
+            c.drawText(t, cx - text.measureText(t) / 2, cy + text.getTextSize() * 0.35f, text);
+        }
+    }
+
+    private interface Step {
+        void at(float f);
     }
 
     /**

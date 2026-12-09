@@ -7,6 +7,10 @@ their own numbers; they're noted where they shipped.
 
 ## Unreleased
 
+- **All ports:** when the Mac moves to a new address while the app is open, the app finds it again
+  instead of saying "The Mac isn't answering" until it restarts (it only looked again at startup).
+- **Phone:** pull to refresh pops when you let go past the line: a tick when the line fills, then a
+  ring bursts from the label, "Refreshing…" springs up and the page snaps back with a bounce.
 - **All ports, Options:** More/Fewer like this is off for Apple News+ stories ("Not available for
   Apple News+"), and Save story on Mac is off for an Apple News+ story the relay only has a preview
   of ("Apple News+ preview — can't save"); both failed on the Mac before.

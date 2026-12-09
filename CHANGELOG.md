@@ -7,6 +7,8 @@ their own numbers; they're noted where they shipped.
 
 ## Unreleased
 
+- **Phone:** the pull-to-refresh pop ripples: four rings spread out from "Refreshing…" one after
+  another, like a stone dropped in water, before the page springs back.
 - **All ports:** when the Mac moves to a new address while the app is open, the app finds it again
   instead of saying "The Mac isn't answering" until it restarts (it only looked again at startup).
 - **Phone:** pull to refresh pops when you let go past the line: a tick when the line fills, then a

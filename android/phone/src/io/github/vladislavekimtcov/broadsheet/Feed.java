@@ -1076,11 +1076,15 @@ final class Feed extends FrameLayout implements FrontView, Main.Insettable {  //
 
     /** Pull down at the top of the page to refresh: the page follows the finger, a line fills
      *  under "Pull to refresh" (a tick when it's full: "Release to refresh"), and letting go past
-     *  it pops: a ring bursts from the label, the line flashes across, "Refreshing…" springs up
+     *  it pops: rings ripple out from the label like a stone dropped in water, the line flashes across, "Refreshing…" springs up
      *  and the page snaps back with a little overshoot while the Mac is asked for a fresh Today.
      *  Letting go short of it just slides the page back. */
     private final class Pull extends FrameLayout {  // feature: phone.pull_refresh
-        private static final int POP_MS = 520, BACK_MS = 180;
+        private static final int POP_MS = 780, BACK_MS = 180;
+        /** The ripples: how many, how far apart they start and how long each one spreads (ms). */
+        private static final int RIPPLES = 4, RIPPLE_GAP = 110, RIPPLE_MS = 460;
+        /** The page holds this long for the first ripples, then springs back (ms). */
+        private static final int HOLD_MS = 220;
         private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         private final int full = Ui.dp(84);
         private final TextPaint text = Ui.paint(13, Ui.MUTED, Ui.sansMedium);
@@ -1167,7 +1171,7 @@ final class Feed extends FrameLayout implements FrontView, Main.Insettable {  //
             final OvershootInterpolator spring = new OvershootInterpolator(1.6f);
             run(POP_MS, null, f -> {
                 pop = f;
-                float t = Math.max(0, (f - 0.18f) / 0.82f);  // the page waits for the burst
+                float t = Math.max(0, (f * POP_MS - HOLD_MS) / (POP_MS - HOLD_MS));  // the page waits for the burst
                 pager.setTranslationY(from * (1 - spring.getInterpolation(t)));
             });
         }
@@ -1205,21 +1209,28 @@ final class Feed extends FrameLayout implements FrontView, Main.Insettable {  //
             fill.setColor(Ui.SURFACE);
             c.drawRect(0, 0, getWidth(), shown, fill);
             if (pop >= 0) {
-                // A ring bursts out of the label and fades; the line flashes edge to edge.
-                float burst = 1 - (1 - Math.min(1, pop / 0.55f)) * (1 - Math.min(1, pop / 0.55f));
-                if (pop < 0.55f) {
-                    ring.setColor(Ui.ACCENT);
-                    ring.setAlpha(Math.round(255 * (1 - burst)));
-                    ring.setStrokeWidth(Ui.px(3) * (1 - burst) + Ui.px(1));
-                    c.drawCircle(cx, cy, Ui.px(10) + Ui.px(56) * burst, ring);
+                // Rings ripple out of the label one after another, each thinner and fainter as it
+                // spreads, like a stone dropped in water; the line flashes edge to edge.
+                float ms = pop * POP_MS;
+                ring.setColor(Ui.ACCENT);
+                for (int i = 0; i < RIPPLES; i++) {
+                    float r = (ms - i * RIPPLE_GAP) / RIPPLE_MS;
+                    if (r <= 0 || r >= 1) continue;
+                    float out = 1 - (1 - r) * (1 - r);  // fast at first, slowing as it spreads
+                    float strength = 1 - i * 0.2f;      // later rings are weaker
+                    ring.setAlpha(Math.round(255 * strength * (1 - out)));
+                    ring.setStrokeWidth(Ui.px(3) * strength * (1 - out) + Ui.px(0.75f));
+                    c.drawCircle(cx, cy, Ui.px(10) + Ui.px(56 + 16 * i) * out, ring);
                 }
+                float burst = Math.min(1, ms / 286f);
+                burst = 1 - (1 - burst) * (1 - burst);
                 fill.setColor(Ui.ACCENT);
-                fill.setAlpha(Math.round(255 * (1 - Math.min(1, pop / 0.7f))));
+                fill.setAlpha(Math.round(255 * (1 - Math.min(1, ms / 364f))));
                 float bw = Ui.px(120) + (getWidth() - Ui.px(120)) * burst;
                 c.drawRect(cx - bw / 2, shown - Ui.px(3), cx + bw / 2, shown, fill);
                 fill.setAlpha(255);
                 // "Refreshing…" springs up: 1 → 1.2 → 1.
-                float k = pop < 0.15f ? pop / 0.15f : Math.max(0, 1 - (pop - 0.15f) / 0.35f);
+                float k = ms < 78 ? ms / 78f : Math.max(0, 1 - (ms - 78) / 182f);
                 float scale = 1 + 0.2f * k;
                 c.save();
                 c.scale(scale, scale, cx, cy);

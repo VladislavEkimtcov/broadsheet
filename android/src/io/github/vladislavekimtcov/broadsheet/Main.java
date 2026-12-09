@@ -372,8 +372,9 @@ public final class Main extends Activity implements FrontView.Listener, Reader.L
         relay.front((page, error) -> {
             loading = false;
             if (page == null) {
-                if ("last known".equals(relay.origin())) {
-                    // The Mac may have a new address: look again once.
+                if (relay.manualUrl().isEmpty()) {  // feature: relay.subnet
+                    // Found by itself, at startup or since: the Mac may have a new address
+                    // (a new DHCP lease, Wi-Fi instead of Ethernet). Look again.
                     relay.discover((url, e2) -> {
                         if (url != null) load();
                         else fail(error);
@@ -1150,6 +1151,7 @@ public final class Main extends Activity implements FrontView.Listener, Reader.L
         relay.status((o, error) -> {
             if (!options.isOpen()) return;
             if (o == null) {
+                if (!loading && relay.manualUrl().isEmpty()) load();  // look for it again
                 options.setFooter("The Mac isn't answering" + (loadedAt > 0 ? " · showing the " + time(loadedAt) + " page" : ""));
                 return;
             }

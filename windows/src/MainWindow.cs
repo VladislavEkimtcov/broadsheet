@@ -398,9 +398,10 @@ namespace Broadsheet
                 loading = false;
                 if (page == null)
                 {
-                    if (relay.Origin == "last known")
+                    if (relay.ManualUrl == "")  // feature: relay.subnet
                     {
-                        // The Mac may have a new address: look again once.
+                        // Found by itself, at startup or since: the Mac may have a new address
+                        // (a new DHCP lease, Wi-Fi instead of Ethernet). Look again.
                         relay.Discover((url, e2) =>
                         {
                             if (url != null) Load();
@@ -1224,6 +1225,7 @@ namespace Broadsheet
                 if (!options.IsOpen) return;
                 if (o == null)
                 {
+                    if (!loading && relay.ManualUrl == "") Load();  // look for it again
                     options.SetFooter("The Mac isn't answering" + (loadedAt > 0 ? " · showing the " + Dates.Time(loadedAt) + " page" : ""));
                     return;
                 }

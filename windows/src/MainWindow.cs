@@ -94,6 +94,7 @@ namespace Broadsheet
         List<Section> deferred;
         /// <summary>Stories the relay has a body for, learnt since the front page came.</summary>
         readonly HashSet<string> bodied = new HashSet<string>();
+        readonly HashSet<string> truncatedIds = new HashSet<string>();
         readonly HashSet<string> headsAsked = new HashSet<string>();
         /// <summary>Sections with a page on its way.</summary>
         readonly HashSet<string> paging = new HashSet<string>();
@@ -845,6 +846,8 @@ namespace Broadsheet
             reader.SetArticle(a, error);
             if (a == null) return;
             Paths.Log("open " + s.Id + " " + openClock.ElapsedMilliseconds + " ms " + source + (a.NextBlock >= 0 ? " (opening)" : "") + " " + a.Completeness);
+            if (a.Truncated || a.Completeness == "preview") truncatedIds.Add(s.Id);
+            else if (a.Completeness != "summary") truncatedIds.Remove(s.Id);
             if (a.PendingJob == null && a.Completeness != "summary")
             {
                 bodied.Add(s.Id);
@@ -1051,6 +1054,15 @@ namespace Broadsheet
             Article a = TargetArticle();
             if (a != null) return a.Saved;
             return savedIds.Contains(s.Id);
+        }
+
+        bool IsTruncatedPlus(Story s)
+        {
+            if (s == null || !s.Paid) return false;
+            if (s.Completeness == "preview" || truncatedIds.Contains(s.Id)) return true;
+            Article a = reader.Visibility == Visibility.Visible && reader.Story != null
+                && reader.Story.Id == s.Id ? reader.Article : null;
+            return a != null && (a.Truncated || a.Completeness == "preview");
         }
 
         void OpenOptions(Story s, bool slide)
@@ -1263,19 +1275,20 @@ namespace Broadsheet
             bool has = s != null;
             const string pick = "Choose a story first";
 
+            bool truncatedPlus = has && IsTruncatedPlus(s);
             bool saved = has && IsSaved(s);
-            saveTile.Enabled = has;
+            saveTile.Enabled = has && !truncatedPlus;
             saveTile.Icon = saved ? "★" : "☆";
             saveTile.Label = saveBusy ? (saved ? "Removing…" : "Saving…") : saved ? "Unsave story on Mac" : "Save story on Mac";
             saveTile.Value = saved && !saveBusy ? "✓" : "";
-            saveTile.Hint = !has ? pick : saveError;
+            saveTile.Hint = !has ? pick : truncatedPlus ? "Apple News+ preview — can't save" : saveError;
 
             string r = has ? library.Reaction(s.Id) : null;
-            reactTile.Enabled = has;
+            reactTile.Enabled = has && !s.Paid;
             reactTile.Checked[0] = r == "like";
             reactTile.Checked[1] = r == "dislike";
             reactTile.Value = reactBusy ? "Sending…" : r == "like" ? "Liked" : r == "dislike" ? "Disliked" : "";
-            reactTile.Hint = !has ? pick : reactError;
+            reactTile.Hint = !has ? pick : s.Paid ? "Not available for Apple News+" : reactError;
 
             bool read = has && library.IsRead(s.Id) && s.Id != keptUnread;
             unreadTile.Enabled = has;
@@ -1399,7 +1412,7 @@ namespace Broadsheet
         void ToggleSave()
         {
             Story s = target;
-            if (s == null || saveBusy) return;
+            if (s == null || saveBusy || IsTruncatedPlus(s)) return;
             bool want = !IsSaved(s);
             saveBusy = true;
             saveError = null;
@@ -1423,7 +1436,7 @@ namespace Broadsheet
         void SendReaction()
         {
             Story s = target;
-            if (s == null || reactBusy) return;
+            if (s == null || reactBusy || s.Paid) return;
             string want = reactTile.Segment == 0 ? "like" : "dislike";
             if (want == library.Reaction(s.Id)) want = null; // pressed again: take it back
             reactBusy = true;

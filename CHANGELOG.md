@@ -7,6 +7,9 @@ their own numbers; they're noted where they shipped.
 
 ## Unreleased
 
+- **All ports, Options:** More/Fewer like this is off for Apple News+ stories ("Not available for
+  Apple News+"), and Save story on Mac is off for an Apple News+ story the relay only has a preview
+  of ("Apple News+ preview — can't save"); both failed on the Mac before.
 - **TV:** the front page stays where it is when Apple News updates it while you sit idle; it
   used to jump back to the top of the section with the highlight still on your story further down.
 - **TV:** follows the quick settings sidebar's night warmth. Fire TV's picture hardware can't warm an

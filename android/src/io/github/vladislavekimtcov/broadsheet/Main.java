@@ -81,6 +81,7 @@ public final class Main extends Activity implements FrontView.Listener, Reader.L
     private List<Relay.Section> deferred;
     /** Stories the relay has a body for, learnt since the front page came. */
     private final Set<String> bodied = new HashSet<>();
+    private final Set<String> truncatedIds = new HashSet<>();
     private final Set<String> headsAsked = new HashSet<>();
     /** Sections with a page on its way. */
     private final Set<String> paging = new HashSet<>();
@@ -793,6 +794,8 @@ public final class Main extends Activity implements FrontView.Listener, Reader.L
         if (a == null) return;
         Log.i("Broadsheet", "open " + s.id + " " + (SystemClock.uptimeMillis() - openedAt) + " ms " + source
                 + (a.nextBlock >= 0 ? " (opening)" : "") + " " + a.completeness);
+        if (a.truncated || "preview".equals(a.completeness)) truncatedIds.add(s.id);
+        else if (!"summary".equals(a.completeness)) truncatedIds.remove(s.id);
         if (a.pendingJob == null && !"summary".equals(a.completeness)) {
             bodied.add(s.id);
             if (!"kept on the TV".equals(source)) {
@@ -989,6 +992,14 @@ public final class Main extends Activity implements FrontView.Listener, Reader.L
         return savedIds.contains(s.id);
     }
 
+    private boolean isTruncatedPlus(Story s) {
+        if (s == null || !s.paid) return false;
+        if ("preview".equals(s.completeness) || truncatedIds.contains(s.id)) return true;
+        Article a = reader.getVisibility() == View.VISIBLE && reader.story() != null
+                && reader.story().id.equals(s.id) ? reader.article() : null;
+        return a != null && (a.truncated || "preview".equals(a.completeness));
+    }
+
     private void openOptions(Story s, boolean slide) {
         if (s != target) saveError = reactError = null;
         moreWanted = null;
@@ -1163,20 +1174,22 @@ public final class Main extends Activity implements FrontView.Listener, Reader.L
         boolean has = s != null;
         String pick = Ui.touch ? "Long-press a story first" : "Choose a story first";
 
-        saveTile.enabled = has && !saveBusy;
+        boolean truncatedPlus = has && isTruncatedPlus(s);
+        boolean canSave = has && !truncatedPlus;
+        saveTile.enabled = canSave && !saveBusy;
         boolean saved = has && isSaved(s);
         saveTile.icon = saved ? "★" : "☆";
         saveTile.label = saveBusy ? (saved ? "Removing…" : "Saving…") : saved ? "Unsave story on Mac" : "Save story on Mac";
         saveTile.value = saved && !saveBusy ? "✓" : "";
-        saveTile.hint = !has ? pick : saveError;
-        if (saveBusy) saveTile.enabled = true;  // still selectable; OK waits
+        saveTile.hint = !has ? pick : truncatedPlus ? "Apple News+ preview — can't save" : saveError;
+        if (saveBusy && canSave) saveTile.enabled = true;  // still selectable; OK waits
 
         String r = has ? library.reaction(s.id) : null;
-        reactTile.enabled = has;
+        reactTile.enabled = has && !s.paid;
         reactTile.checked[0] = "like".equals(r);
         reactTile.checked[1] = "dislike".equals(r);
         reactTile.value = reactBusy ? "Sending…" : "like".equals(r) ? "Liked" : "dislike".equals(r) ? "Disliked" : "";
-        reactTile.hint = !has ? pick : reactError;
+        reactTile.hint = !has ? pick : s.paid ? "Not available for Apple News+" : reactError;
 
         boolean read = has && library.isRead(s.id) && !s.id.equals(keptUnread);
         unreadTile.enabled = has;
@@ -1282,7 +1295,7 @@ public final class Main extends Activity implements FrontView.Listener, Reader.L
 
     private void toggleSave() {
         final Story s = target;
-        if (s == null || saveBusy) return;
+        if (s == null || saveBusy || isTruncatedPlus(s)) return;
         final boolean want = !isSaved(s);
         saveBusy = true;
         saveError = null;
@@ -1301,7 +1314,7 @@ public final class Main extends Activity implements FrontView.Listener, Reader.L
 
     private void sendReaction() {
         final Story s = target;
-        if (s == null || reactBusy) return;
+        if (s == null || reactBusy || s.paid) return;
         String want = reactTile.segment == 0 ? "like" : "dislike";
         if (want.equals(library.reaction(s.id))) want = null;  // pressed again: take it back
         reactBusy = true;

@@ -72,9 +72,9 @@ renumbered when the ports started sharing one version).
 |---|---|---|---|---|---|
 | `opt.panel` | Panel slides in from the right over the front page or a story | ✅ | ⚠️ 0.4.0 | ✅ | Phone: a sheet from the bottom, from ☰ or a long press on a card (`phone.sheet`) |
 | `opt.handoff` | On the Mac: carry on with the story open in Apple News on the Mac | ✅ | ✅ 0.4.0 | ✅ |  |
-| `opt.save` | Save story on Mac / Unsave story on Mac (Saved Stories) | ✅ | ✅ 0.4.0 | ✅ |  |
+| `opt.save` | Save story on Mac / Unsave story on Mac (Saved Stories); disabled for truncated Apple News+ previews | ✅ | ✅ 0.4.0 | ✅ |  |
 | `opt.unread` | Mark as unread / as read | ✅ 0.2.2 | ✅ 0.4.0 | ✅ 0.1.0 |  |
-| `opt.react` | Like or dislike (Suggest More/Fewer); OK again takes it back | ✅ | ✅ 0.4.0 | ✅ |  |
+| `opt.react` | Like or dislike (Suggest More/Fewer); OK again takes it back; disabled for Apple News+ | ✅ | ✅ 0.4.0 | ✅ |  |
 | `opt.more_from` | More from the publisher / More on a topic, as a new rail section | ✅ | ✅ 0.4.0 | ✅ |  |
 | `opt.related` | Related stories | ✅ | ✅ 0.4.0 | ✅ |  |
 | `opt.more_menu` | "More stories like this ›" opens a pop-up in the middle with the More from / More on / Related choices, each with its story count; every list (with its first pictures and openings) fetched as Options opens, so a pick shows at once | ✅ | ✅ | ✅ | TV: Up/Down, OK or Right, Back or Left closes. Phone: tap a row, tap beside it closes. Windows: click or Enter, Esc/Left/click beside closes |
